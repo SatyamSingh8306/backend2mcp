@@ -23,7 +23,6 @@ from typing import (
     Any,
     Literal,
     Union,
-    cast,
     get_args,
     get_origin,
     get_type_hints,
@@ -34,7 +33,7 @@ from pydantic import BaseModel
 from pydantic_core import PydanticUndefined
 
 from backend2mcp.core.exceptions import SchemaConversionError
-from backend2mcp.core.utils import cached_signature, cached_type_hints
+from backend2mcp.core.utils import cached_signature, cached_type_hints, is_basemodel_class
 
 # Parameter names that are framework plumbing, not MCP tool arguments.
 DEFAULT_EXCLUDED_PARAMS = frozenset(
@@ -197,11 +196,11 @@ def type_to_json_schema(
         return {"type": enum_type, "enum": values}
 
     # Pydantic models.
-    if inspect.isclass(typ) and issubclass(typ, BaseModel):
+    if is_basemodel_class(typ):
         if typ in seen:
             return {"type": "object"}  # Recursive model — stop the cycle.
         nested = seen | {typ}
-        model_type = cast(type[BaseModel], typ)
+        model_type = typ
         properties: dict[str, Any] = {}
         required: list[str] = []
         for name, field_info in model_type.model_fields.items():

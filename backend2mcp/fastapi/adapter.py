@@ -29,6 +29,7 @@ from backend2mcp.core.utils import (
     cached_type_hints,
     coerce_arguments,
     coerce_value,
+    is_basemodel_class,
     is_coroutine_handler,
     normalize_result,
     prepare_execution_arguments,
@@ -156,6 +157,11 @@ class MCPAdapter(BaseAdapter):
             server_name=server_name or "backend2mcp-fastapi",
         )
         self._app = app
+        # Per-handler caches (populated lazily; see _find_route,
+        # _regroup_body_arguments, execute_tool).
+        self._route_cache: tuple[int, dict[Any, Any]] | None = None
+        self._body_plans: dict[Callable[..., Any], list[tuple[str, tuple[str, ...]]]] = {}
+        self._route_meta_cache: dict[int, tuple[dict[str, Any], dict[str, Any]]] = {}
 
     def get_app(self) -> FastAPI | APIRouter:
         if self._app is None:
@@ -304,7 +310,7 @@ class MCPAdapter(BaseAdapter):
             route_count = len(getattr(app, "routes", ()) or ())
         except Exception:
             return None
-        cache = getattr(self, "_route_cache", None)
+        cache = self._route_cache
         if cache is None or cache[0] != route_count:
             try:
                 routes = self.get_routes()
@@ -332,11 +338,9 @@ class MCPAdapter(BaseAdapter):
         """
         # Plan (model params + their field names) is computed once per
         # handler and cached; most handlers have no body model at all.
-        plans = getattr(self, "_body_plans", None)
-        if plans is None:
-            plans = self._body_plans = {}
+        plans = self._body_plans
         try:
-            plan = plans.get(handler)
+            plan: list[tuple[str, tuple[str, ...]]] | None = plans.get(handler)
         except TypeError:  # unhashable handler
             plan = None
         if plan is None:
@@ -362,7 +366,7 @@ class MCPAdapter(BaseAdapter):
                         annotation = get_args(annotation)[0]
                     elif get_origin(annotation) is not None:
                         continue  # e.g. list[Item] — sent under its own name
-                    if inspect.isclass(annotation) and issubclass(annotation, BaseModel):
+                    if is_basemodel_class(annotation):
                         plan.append((name, tuple(annotation.model_fields)))
             try:
                 plans[handler] = plan
@@ -450,9 +454,7 @@ class MCPAdapter(BaseAdapter):
             body_annotations: dict[str, Any] = {}
             field_defaults: dict[str, tuple[bool, Any]] = {}
             if dependant is not None:
-                meta_cache = getattr(self, "_route_meta_cache", None)
-                if meta_cache is None:
-                    meta_cache = self._route_meta_cache = {}
+                meta_cache = self._route_meta_cache
                 meta = meta_cache.get(id(route))
                 if meta is None:
                     fields_by_name: dict[str, Any] = {}

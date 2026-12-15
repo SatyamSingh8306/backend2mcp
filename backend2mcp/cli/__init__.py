@@ -28,7 +28,14 @@ FRAMEWORKS = (
 )
 
 
-@app.callback()  # type: ignore[untyped-decorator]
+# Typer's registration decorators are bound through ``Any`` aliases so
+# type checking behaves identically with or without typer installed
+# (the CI typecheck job runs without project dependencies).
+_callback: Any = app.callback
+_command: Any = app.command
+
+
+@_callback()  # type: ignore[untyped-decorator]
 def _cli_root() -> None:
     """Convert Python web backends into MCP servers."""
 
@@ -132,7 +139,7 @@ def _create_adapter(module_path: str, framework: str | None, name: str | None) -
     return adapter
 
 
-@app.command()  # type: ignore[untyped-decorator]
+@_command()  # type: ignore[untyped-decorator]
 def run(
     module_path: str = typer.Argument(..., help="Module path to app object (e.g. 'app:app')"),
     framework: str | None = typer.Option(
@@ -146,7 +153,7 @@ def run(
     adapter.run()
 
 
-@app.command("list-tools")  # type: ignore[untyped-decorator]
+@_command("list-tools")  # type: ignore[untyped-decorator]
 def list_tools(
     module_path: str = typer.Argument(..., help="Module path to app object (e.g. 'app:app')"),
     framework: str | None = typer.Option(

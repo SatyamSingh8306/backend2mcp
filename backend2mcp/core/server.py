@@ -58,8 +58,12 @@ class MCPServer:
         except (TypeError, ValueError):
             self._adapter_accepts_context = False
         if _MCP_SDK_V2:
-            # SDK >= 2.0: handlers are constructor parameters.
-            self._server = Server(
+            # SDK >= 2.0: handlers are constructor parameters.  The
+            # constructor is routed through an ``Any`` alias because the
+            # 1.x ``Server.__init__`` does not declare these keywords
+            # (and vice versa) — the installed SDK is selected above.
+            server_factory: Any = Server
+            self._server = server_factory(
                 name,
                 on_list_tools=self._list_tools_v2,
                 on_call_tool=self._call_tool_v2,
@@ -208,12 +212,17 @@ class MCPServer:
     # -- MCP SDK 1.x: decorator-based handlers -------------------------------
 
     def _setup_handlers_v1(self) -> None:
-        @self._server.list_tools()  # type: ignore[untyped-decorator]
+        # SDK 1.x decorator registration, accessed via Any because the
+        # decorators do not exist on the SDK 2.x Server type.
+        list_tools_decorator: Any = self._server.list_tools
+        call_tool_decorator: Any = self._server.call_tool
+
+        @list_tools_decorator()  # type: ignore[untyped-decorator]
         async def list_tools() -> list[MCPTool]:
             """Return all visible tools derived from the adapter's routes."""
             return self._build_tools()
 
-        @self._server.call_tool()  # type: ignore[untyped-decorator]
+        @call_tool_decorator()  # type: ignore[untyped-decorator]
         async def call_tool(name: str, arguments: dict[str, Any]) -> Any:
             """Execute a tool by name and return MCP content blocks.
 
@@ -224,7 +233,9 @@ class MCPServer:
             """
             result = await self._dispatch_call(name, arguments)
             if result.model_dump(by_alias=True).get("isError"):
-                text = result.content[0].text if result.content else "tool execution failed"
+                first = result.content[0] if result.content else None
+                text_obj = getattr(first, "text", None)
+                text = text_obj if isinstance(text_obj, str) else "tool execution failed"
                 raise RuntimeError(text)
             return result.content
 

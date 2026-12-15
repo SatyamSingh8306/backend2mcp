@@ -49,6 +49,7 @@ class MCPAdapter(SimpleAdapter):
             auth_provider=auth_provider,
             server_name=server_name or "backend2mcp-quart",
         )
+        self._rule_cache: tuple[int, dict[Any, list[Any]]] | None = None
 
     def get_app(self) -> Quart:
         app = super().get_app()
@@ -90,11 +91,12 @@ class MCPAdapter(SimpleAdapter):
     def _find_rule(self, handler: Callable[..., Any], arguments: dict[str, Any]) -> Any:
         app = self.get_app()
         cache_key = len(app.view_functions)
-        cache = getattr(self, "_rule_cache", None)
+        cache = self._rule_cache
         if cache is None or cache[0] != cache_key:
             by_handler: dict[Any, list[Any]] = {}
             for rule in app.url_map.iter_rules():
-                view_func = app.view_functions.get(getattr(rule, "endpoint", None))
+                endpoint = getattr(rule, "endpoint", None)
+                view_func = app.view_functions.get(endpoint) if isinstance(endpoint, str) else None
                 if view_func is not None:
                     by_handler.setdefault(view_func, []).append(rule)
             cache = (cache_key, by_handler)

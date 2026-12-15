@@ -14,7 +14,17 @@ from datetime import date, datetime, time
 from decimal import Decimal, InvalidOperation
 from enum import Enum
 from pathlib import Path
-from typing import Annotated, Any, Callable, Literal, Union, get_args, get_origin, get_type_hints
+from typing import (
+    Annotated,
+    Any,
+    Callable,
+    Literal,
+    Union,
+    TypeGuard,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 from uuid import UUID
 
 from pydantic import BaseModel
@@ -252,6 +262,17 @@ def _signature_info(handler: Callable[..., Any]) -> tuple[frozenset[str], bool]:
         )
 
 
+def is_basemodel_class(annotation: Any) -> TypeGuard[type[BaseModel]]:
+    """True if ``annotation`` is a Pydantic model class.
+
+    A ``TypeGuard`` (rather than ``cast``) so narrowing works whether or
+    not pydantic is installed in the type-checking environment: with
+    pydantic present it narrows to ``type[BaseModel]``; without it
+    ``BaseModel`` is ``Any`` and the guard narrows to ``Any``.
+    """
+    return inspect.isclass(annotation) and issubclass(annotation, BaseModel)
+
+
 def coerce_value(value: Any, annotation: Any) -> Any:
     """Coerce a JSON-decoded MCP argument to the handler's annotated type.
 
@@ -339,7 +360,7 @@ def coerce_value(value: Any, annotation: Any) -> Any:
     if annotation is str:
         return value
 
-    if inspect.isclass(annotation) and issubclass(annotation, BaseModel):
+    if is_basemodel_class(annotation):
         if isinstance(value, annotation):
             return value
         if isinstance(value, dict):
@@ -442,7 +463,6 @@ def prepare_execution_arguments(
     direct invocation behaves like a real request.
     """
     parameter_names, accepts_kwargs = _signature_info(handler)
-    parameter_names = set(parameter_names)
 
     coerced = coerce_arguments(handler, arguments)
     exec_args = dict(coerced) if accepts_kwargs else {
