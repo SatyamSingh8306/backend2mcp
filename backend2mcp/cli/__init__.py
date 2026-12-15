@@ -45,7 +45,10 @@ def _load_object(module_path: str) -> Any:
     except ImportError as exc:
         raise AdapterConfigurationError(f"Failed to import module '{module_name}': {exc}") from exc
     try:
-        return getattr(module, obj_name)
+        obj: Any = module
+        for part in obj_name.split("."):
+            obj = getattr(obj, part)
+        return obj
     except AttributeError as exc:
         raise AdapterConfigurationError(
             f"Failed to get '{obj_name}' from module '{module_name}': {exc}"
@@ -85,29 +88,39 @@ def _detect_and_create_adapter(obj: object, framework: str | None) -> BaseAdapte
             )
         except ImportError:
             continue
+        if name == "starlette" and framework == "starlette":
+            # FastAPI subclasses Starlette; an explicit --framework
+            # starlette on a FastAPI app should not silently match.
+            try:
+                from fastapi import FastAPI as _FastAPI
+
+                if isinstance(obj, _FastAPI):
+                    continue
+            except ImportError:
+                pass
         if isinstance(obj, framework_cls):
             return adapter_cls(obj)
 
     if framework in (None, "django"):
         try:
             from backend2mcp.django import MCPAdapter as DjangoMCPAdapter
-            from django.urls import URLPattern
+            from django.urls import URLPattern, URLResolver
         except ImportError:
             return None
 
         if hasattr(obj, "__iter__") and not isinstance(obj, (str, bytes, dict)):
             items = list(obj)
-            if items and all(isinstance(item, URLPattern) for item in items):
+            if items and all(isinstance(item, (URLPattern, URLResolver)) for item in items):
                 return DjangoMCPAdapter(urls=items)
-        if isinstance(obj, list):
-            return DjangoMCPAdapter(urls=obj)
 
     return None
 
 
 def _create_adapter(module_path: str, framework: str | None, name: str | None) -> BaseAdapter:
     """Load an app and create its adapter, with actionable errors."""
-    typer.echo(f"Loading module from: {module_path}")
+    # Diagnostics go to stderr: ``run`` starts an MCP stdio server whose
+    # stdout is reserved for JSON-RPC messages.
+    typer.echo(f"Loading module from: {module_path}", err=True)
     obj = _load_object(module_path)
     adapter = _detect_and_create_adapter(obj, framework)
     if adapter is None:
@@ -129,7 +142,7 @@ def run(
 ) -> None:
     """Run an MCP server from a Python web backend module."""
     adapter = _create_adapter(module_path, framework, name)
-    typer.echo(f"Starting MCP server with {adapter.server_name}...")
+    typer.echo(f"Starting MCP server with {adapter.server_name}...", err=True)
     adapter.run()
 
 
@@ -143,10 +156,28 @@ def list_tools(
     """List the MCP tools a backend would expose, without starting a server."""
     adapter = _create_adapter(module_path, framework, None)
     tools = []
+    seen: set[str] = set()
     for path, method, handler, config in adapter.get_routes():
-        tool = adapter.introspect_route(path, method, handler, config)
+        try:
+            tool = adapter.introspect_route(path, method, handler, config)
+        except Exception as exc:
+            # One bad route must not abort the whole listing (the server
+            # skips it the same way).
+            typer.echo(f"Warning: skipping {method} {path}: {exc}", err=True)
+            continue
         if tool.hidden:
             continue
+        if tool.name in seen:
+            base_name = tool.name
+            counter = 2
+            while tool.name in seen:
+                tool.name = f"{base_name}_{counter}"
+                counter += 1
+            typer.echo(
+                f"Warning: tool name collision for {method} {path}; exposed as {tool.name}",
+                err=True,
+            )
+        seen.add(tool.name)
         props = ", ".join(tool.input_schema.get("properties", {})) or "-"
         tools.append((tool.name, tool.http_method, tool.route_path, props, tool.description))
 

@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Production deployment guide for backend2mcp: process model, MCP host integration, authentication, security checklist, observability, and per-framework production setup for FastAPI, Flask, Django, Starlette, aiohttp, Sanic, Bottle and Quart.">
+    <title>Production Guide - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="production.html">Production</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">Production Guide</span>
+            <h1 style="font-size: 2.75rem;">backend2mcp in Production</h1>
+            <p>How the stdio process model works, how to deploy it per framework, and how to lock it down. New to the library? Start with <a href="getting-started.html">Getting Started</a>.</p>
+            <p style="margin-top: 16px; font-size: 0.95rem;">
+                <a href="#model">Process model</a> ·
+                <a href="#deploy">Deployment</a> ·
+                <a href="#auth">Authentication</a> ·
+                <a href="#security">Security checklist</a> ·
+                <a href="#fastapi">FastAPI</a> ·
+                <a href="#flask">Flask</a> ·
+                <a href="#django">Django</a> ·
+                <a href="#starlette">Starlette</a> ·
+                <a href="#aiohttp">aiohttp</a> ·
+                <a href="#sanic">Sanic</a> ·
+                <a href="#bottle">Bottle</a> ·
+                <a href="#quart">Quart</a>
+            </p>
+        </div>
+    </section>
+
+    <section class="features" style="padding-top: 48px;">
+        <div class="container" style="max-width: 900px; margin: 0 auto;">
+
+            <h2 id="model" style="font-size: 1.75rem; margin-bottom: 12px;">1. The process model (read this first)</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">
+                backend2mcp exposes your routes as an <strong>MCP server over stdio</strong> — the same transport used by
+                Claude Desktop, IDEs, and other MCP hosts. Concretely:
+            </p>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;">
+                <li><strong>One process per client session.</strong> The MCP host spawns your process and talks JSON-RPC over its stdin/stdout. There is no shared HTTP endpoint and no multi-tenant multiplexing in the library itself.</li>
+                <li><strong>stdout is sacred.</strong> Every byte on stdout must be a JSON-RPC message. The CLI writes its diagnostics to <em>stderr</em> (since 0.3.0), and your handlers must never <code>print()</code> — log to stderr instead, or you will corrupt the protocol.</li>
+                <li><strong>Handlers run in-process.</strong> Tool calls invoke your handler functions directly (no HTTP round-trip), with framework context emulated per adapter. Database pools, caches, etc. in your process are reused across calls in that session.</li>
+                <li><strong>The process is blocking.</strong> <code>MCPAdapter(...).run()</code> and <code>backend2mcp run …</code> run until stdin closes. Run it as its own process/entrypoint — not inside your web server's event loop.</li>
+            </ul>
+            <p style="color: var(--text-light); margin-bottom: 32px;">
+                This model is deliberate: it means zero extra network surface. Your MCP tools are only reachable by whoever can launch the process.
+            </p>
+
+            <h2 id="deploy" style="font-size: 1.75rem; margin-bottom: 12px;">2. Deployment topologies</h2>
+
+            <h3 style="font-size: 1.25rem; margin: 24px 0 8px;">2.1 Launched by an MCP host (recommended)</h3>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Point your host at the CLI. Claude Desktop example (<code>claude_desktop_config.json</code>):</p>
+            <div class="code-block" style="margin-bottom: 16px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">claude_desktop_config.json</span></div>
+                <div class="code-content"><pre>{
+  <span class="string">"mcpServers"</span>: {
+    <span class="string">"my-api"</span>: {
+      <span class="string">"command"</span>: <span class="string">"backend2mcp"</span>,
+      <span class="string">"args"</span>: [<span class="string">"run"</span>, <span class="string">"app:app"</span>, <span class="string">"--framework"</span>, <span class="string">"fastapi"</span>, <span class="string">"--name"</span>, <span class="string">"my-api"</span>],
+      <span class="string">"cwd"</span>: <span class="string">"/srv/my-api"</span>,
+      <span class="string">"env"</span>: { <span class="string">"PYTHONPATH"</span>: <span class="string">"/srv/my-api"</span> }
+    }
+  }
+}</pre></div>
+            </div>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Or skip the CLI and launch a dedicated entrypoint module (see per-framework sections below): <code>python -m mcp_server</code>.</p>
+
+            <h3 style="font-size: 1.25rem; margin: 24px 0 8px;">2.2 Container entrypoint</h3>
+            <p style="color: var(--text-light); margin-bottom: 16px;">For hosts that launch containers with stdio attached (e.g. <code>docker run -i</code>):</p>
+            <div class="code-block" style="margin-bottom: 16px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Dockerfile</span></div>
+                <div class="code-content"><pre><span class="keyword">FROM</span> python:3.12-slim
+<span class="keyword">WORKDIR</span> /srv/my-api
+<span class="keyword">COPY</span> requirements.txt .
+<span class="keyword">RUN</span> pip install --no-cache-dir -r requirements.txt backend2mcp[fastapi]
+<span class="keyword">COPY</span> . .
+<span class="keyword">USER</span> nobody
+<span class="comment"># stdin/stdout stay reserved for MCP JSON-RPC; logs go to stderr</span>
+<span class="keyword">ENTRYPOINT</span> [<span class="string">"backend2mcp"</span>, <span class="string">"run"</span>, <span class="string">"app:app"</span>, <span class="string">"--framework"</span>, <span class="string">"fastapi"</span>]</pre></div>
+            </div>
+
+            <h3 style="font-size: 1.25rem; margin: 24px 0 8px;">2.3 Supervised standalone process</h3>
+            <p style="color: var(--text-light); margin-bottom: 16px;">
+                If your own host/service manages the stdio pipes (subprocess with piped stdin/stdout), supervise the same CLI
+                command with systemd/supervisord like any daemon — just never redirect stdout to a log file:
+            </p>
+            <div class="code-block" style="margin-bottom: 32px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">systemd unit (sketch)</span></div>
+                <div class="code-content"><pre>[Service]
+<span class="keyword">WorkingDirectory</span>=/srv/my-api
+<span class="keyword">Environment</span>=PYTHONPATH=/srv/my-api
+<span class="keyword">ExecStart</span>=/usr/local/bin/backend2mcp run app:app --framework fastapi
+<span class="comment"># stdout belongs to the MCP host over the pipe; keep it that way.
+# Stderr is safe for logs:</span>
+<span class="keyword">StandardError</span>=journal</pre></div>
+            </div>
+
+            <h2 id="auth" style="font-size: 1.75rem; margin-bottom: 12px;">3. Authentication &amp; permissions</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">
+                MCP over stdio has no HTTP request to carry headers, so clients present credentials as <strong>reserved tool-call
+                arguments</strong> — stripped before your handler runs and never shown in any tool schema:
+            </p>
+            <div class="code-block" style="margin-bottom: 16px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">tool call</span></div>
+                <div class="code-content"><pre>{ <span class="string">"name"</span>: <span class="string">"get_user"</span>, <span class="string">"arguments"</span>: { <span class="string">"id"</span>: 42, <span class="string">"_auth_token"</span>: <span class="string">"s3cret"</span> } }
+<span class="comment"># _auth_token   -> Authorization: Bearer s3cret  (or used as-is if it has a scheme)
+# _api_key      -> X-API-Key: &lt;key&gt;
+# _auth_headers -> raw header mapping, merged into the auth context</span>
+<span class="comment"># SDK 2.x clients may instead send credentials in request _meta
+# (authorization / x-api-key).</span></pre></div>
+            </div>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Wire a provider at startup and gate individual tools with <code>@mcp_tool(required_permissions=[...])</code>:</p>
+            <div class="code-block" style="margin-bottom: 16px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py</span></div>
+                <div class="code-content"><pre><span class="keyword">import</span> os
+<span class="keyword">from</span> backend2mcp.core <span class="keyword">import</span> BearerAuthProvider
+<span class="keyword">from</span> backend2mcp.fastapi <span class="keyword">import</span> MCPAdapter
+
+auth = BearerAuthProvider(
+    validate_tokens=os.environ[<span class="string">"MCP_TOKENS"</span>].split(<span class="string">","</span>),  <span class="comment"># secrets via env, never code</span>
+)
+MCPAdapter(app, auth_provider=auth).run()</pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;">
+                <li>Built-in providers grant fixed permissions: Bearer → <code>{"default"}</code>, API key → <code>{"api"}</code>, header injection → <code>{"default"}</code>. Gate tools with one of those values, or write a custom <code>AuthProvider</code> (below) mapping tokens to your real permission sets.</li>
+                <li>Tools without <code>required_permissions</code> run for any caller. Treat the process boundary as your trust boundary — anyone who can launch it can call ungated tools.</li>
+                <li>Handlers can declare <code>auth_context: AuthContext</code> to receive headers/user/permissions.</li>
+            </ul>
+            <div class="code-block" style="margin-bottom: 32px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">custom provider (token → roles)</span></div>
+                <div class="code-content"><pre><span class="keyword">from</span> backend2mcp.core <span class="keyword">import</span> AuthContext, AuthProvider
+
+<span class="keyword">class</span> <span class="function">DbTokenProvider</span>(AuthProvider):
+    <span class="keyword">def</span> <span class="function">get_auth_context</span>(self, request):
+        <span class="comment"># request is {"headers": {...}} from the MCP transport</span>
+        headers = request.get(<span class="string">"headers"</span>, {}) <span class="keyword">if</span> <span class="keyword">isinstance</span>(request, <span class="keyword">dict</span>) <span class="keyword">else</span> {}
+        token = headers.get(<span class="string">"Authorization"</span>, <span class="string">""</span>).removeprefix(<span class="string">"Bearer "</span>)
+        user = lookup_user_by_token(token)  <span class="comment"># your DB/session logic</span>
+        <span class="keyword">if</span> user <span class="keyword">is</span> <span class="keyword">None</span>:
+            <span class="keyword">return</span> AuthContext()
+        <span class="keyword">return</span> AuthContext(
+            headers=headers, user_id=<span class="keyword">str</span>(user.id),
+            permissions=<span class="keyword">set</span>(user.permissions), token=token,
+        )</pre></div>
+            </div>
+
+            <h2 id="security" style="font-size: 1.75rem; margin-bottom: 12px;">4. Security checklist</h2>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;">
+                <li><strong>Gate destructive tools.</strong> Mutating/deleting routes should carry <code>required_permissions</code>; hide internal-only routes with <code>@mcp_tool(hidden=True)</code>.</li>
+                <li><strong>Validate tokens server-side</strong> (whitelist or custom provider). Remember the built-in providers accept <em>any</em> well-formed token/key when no whitelist is given — always pass <code>validate_tokens=</code>/<code>valid_keys=</code> in production.</li>
+                <li><strong>Secrets via environment</strong> (<code>os.environ</code>), never committed. Rotate MCP tokens independently of your web auth tokens if possible.</li>
+                <li><strong>Never <code>print()</code> to stdout</strong> anywhere reachable from handlers or import time — it corrupts JSON-RPC. Use <code>logging</code> (stderr).</li>
+                <li><strong>Least-privilege process:</strong> run as an unprivileged user, read-only filesystem where possible, no shell spawn from handlers unless intended.</li>
+                <li><strong>Exception text is returned to the client</strong> as the tool error message. Don't embed secrets/DSNs in exception messages.</li>
+                <li><strong>Review the exposed surface in CI</strong> with <code>backend2mcp list-tools app:app</code> — diff it on every release so new routes don't become tools unintentionally.</li>
+            </ul>
+
+            <h2 id="observability" style="font-size: 1.75rem; margin-bottom: 12px;">5. Observability &amp; operations</h2>
+            <ul style="color: var(--text-light); margin: 0 0 32px 24px; line-height: 1.7;">
+                <li><strong>Logs → stderr.</strong> Configure Python logging to stderr in your entrypoint; backend2mcp itself logs skipped routes and tool-name collisions there.</li>
+                <li><strong>Smoke test in deploys:</strong> <code>backend2mcp list-tools app:app --framework fastapi</code> exits non-zero on misconfiguration (bad module/framework) — run it in CI before shipping.</li>
+                <li><strong>One process per client</strong> means per-session state (DB pools, caches) is per-process. Keep handlers stateless or session-scoped accordingly.</li>
+                <li><strong>Restart = new session.</strong> Hosts respawn the process on exit; keep startup cheap (no heavy migrations at import time).</li>
+            </ul>
+
+            <h2 style="font-size: 1.75rem; margin-bottom: 12px;">6. Per-framework production setup</h2>
+            <p style="color: var(--text-light); margin-bottom: 24px;">Common to all: install the matching extra, expose a module-level app object (or <code>urlpatterns</code> for Django), then run via CLI or a dedicated entrypoint. Framework-specific notes per section.</p>
+
+            <h3 id="fastapi" style="font-size: 1.35rem; margin: 32px 0 8px;">FastAPI</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — FastAPI</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[fastapi]</span>
+<span class="keyword">from</span> backend2mcp.fastapi <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># your FastAPI app (routers included)</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework fastapi</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Accepts a <code>FastAPI</code> app or an <code>APIRouter</code>; routes on mounted sub-apps are included (0.3.0+).</li>
+                <li>Pydantic request bodies, <code>Depends</code> dependencies (including nested ones), and <code>Header</code>/<code>Cookie</code> params are resolved to real values; query/path params are type-coerced from JSON.</li>
+                <li>Handlers are called directly — FastAPI lifespan/validation middleware does not run. Keep authZ in dependencies or <code>@mcp_tool(required_permissions=...)</code>.</li>
+            </ul>
+
+            <h3 id="flask" style="font-size: 1.35rem; margin: 32px 0 8px;">Flask</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Flask</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[flask]</span>
+<span class="keyword">from</span> backend2mcp.flask <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># module-level Flask app (call your factory at import)</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework flask</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Each call runs inside a Flask app + request context built from the tool's real path, method, and arguments — <code>request.method</code>, <code>request.view_args</code>, <code>request.get_json()</code>, and <code>flask.g</code> behave as in a real request.</li>
+                <li>Prefer sync view functions; async views are supported via the coroutine runner.</li>
+                <li><code>(body, status)</code> tuple returns and <code>jsonify</code>/plain-text responses are normalized to their payloads.</li>
+            </ul>
+
+            <h3 id="django" style="font-size: 1.35rem; margin: 32px 0 8px;">Django</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Django</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[django]</span>
+<span class="keyword">import</span> os
+os.environ.setdefault(<span class="string">"DJANGO_SETTINGS_MODULE"</span>, <span class="string">"myproject.settings"</span>)
+<span class="keyword">import</span> django
+django.setup()
+
+<span class="keyword">from</span> backend2mcp.django <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> myproject.urls <span class="keyword">import</span> urlpatterns
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(urlpatterns=urlpatterns).run()
+<span class="comment"># CLI equivalent (settings module must be importable/configured):
+# DJANGO_SETTINGS_MODULE=myproject.settings backend2mcp run myproject.urls:urlpatterns</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Pass <code>urlpatterns</code> explicitly in programmatic mode; nested <code>include()</code> prefixes and parent converters are accumulated into tool paths/schemas.</li>
+                <li>Class-based views (incl. DRF) get one tool per implemented HTTP method, with <code>as_view(**initkwargs)</code> honored; <code>re_path</code> named groups become typed parameters.</li>
+                <li>Function views receive a lightweight request stand-in (<code>GET</code>/<code>POST</code> from tool arguments, auth headers in <code>META</code>) — don't depend on sessions/auth middleware state inside MCP-called views; prefer checking <code>auth_context</code>.</li>
+            </ul>
+
+            <h3 id="starlette" style="font-size: 1.35rem; margin: 32px 0 8px;">Starlette</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Starlette</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[starlette]</span>
+<span class="keyword">from</span> backend2mcp.starlette <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework starlette</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Typed params (<code>{id:int}</code>, regex converters) map to correct JSON Schema types; routes under <code>Mount</code> are included with their prefix.</li>
+                <li>Endpoint handlers declaring <code>request</code> receive a lightweight stand-in whose <code>path_params</code>/<code>query_params</code> come from the tool arguments.</li>
+            </ul>
+
+            <h3 id="aiohttp" style="font-size: 1.35rem; margin: 32px 0 8px;">aiohttp</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — aiohttp</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[aiohttp]</span>
+<span class="keyword">from</span> backend2mcp.aiohttp <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># web.Application with routes already registered</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework aiohttp</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Handlers keep the aiohttp shape (<code>async def handler(request)</code>); <code>request.match_info</code> is populated from tool arguments.</li>
+                <li>Regex route variables (e.g. <code>{id:\d+}</code>) become correctly named, typed parameters.</li>
+            </ul>
+
+            <h3 id="sanic" style="font-size: 1.35rem; margin: 32px 0 8px;">Sanic</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Sanic</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[sanic]</span>
+<span class="keyword">from</span> backend2mcp.sanic <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># Sanic app with routes registered</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework sanic</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>Handlers receive the usual <code>(request, **path_params)</code>; Sanic's name-first typed params (<code>&lt;id:int&gt;</code>) map to the correct names/types.</li>
+            </ul>
+
+            <h3 id="bottle" style="font-size: 1.35rem; margin: 32px 0 8px;">Bottle</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Bottle</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[bottle]</span>
+<span class="keyword">from</span> backend2mcp.bottle <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># Bottle app with routes registered</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework bottle</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 8px 24px; line-height: 1.7;">
+                <li>All Bottle path syntaxes work: <code>:id</code>, <code>&lt;id&gt;</code>, and typed <code>&lt;id:int&gt;</code> / <code>&lt;id:float&gt;</code>.</li>
+                <li>Handlers are called directly with keyword arguments; keep them sync (Bottle style).</li>
+            </ul>
+
+            <h3 id="quart" style="font-size: 1.35rem; margin: 32px 0 8px;">Quart</h3>
+            <div class="code-block" style="margin-bottom: 12px;">
+                <div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Quart</span></div>
+                <div class="code-content"><pre><span class="comment"># pip install backend2mcp[quart]</span>
+<span class="keyword">from</span> backend2mcp.quart <span class="keyword">import</span> MCPAdapter
+<span class="keyword">from</span> app <span class="keyword">import</span> app  <span class="comment"># Quart app with routes registered</span>
+
+<span class="keyword">if</span> __name__ == <span class="string">"__main__"</span>:
+    MCPAdapter(app).run()
+<span class="comment"># CLI equivalent: backend2mcp run app:app --framework quart</span></pre></div>
+            </div>
+            <ul style="color: var(--text-light); margin: 0 0 32px 24px; line-height: 1.7;">
+                <li>Async handlers run inside a real Quart app + request context (correct method/path/JSON), so Quart globals like <code>request</code> and <code>g</code> work as expected.</li>
+                <li>Werkzeug converters (<code>&lt;int:id&gt;</code>, <code>&lt;uuid:id&gt;</code>, …) produce accurate schema types.</li>
+            </ul>
+
+            <p style="color: var(--text-light);">
+                Questions or a framework-specific issue?
+                <a href="https://github.com/SatyamSingh8306/backend2mcp/issues" target="_blank">Open an issue on GitHub</a>.
+                See also <a href="getting-started.html">Getting Started</a> for the <code>@mcp_tool</code> decorator and CLI reference.
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

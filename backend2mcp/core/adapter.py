@@ -23,12 +23,15 @@ class ToolInfo:
 
     def to_mcp_tool(self) -> dict[str, Any]:
         """Convert to MCP tool specification."""
+        # Drop document-level keys (``$schema`` ...) that MCP clients do
+        # not expect inside a tool's ``inputSchema``.
+        schema = {k: v for k, v in self.input_schema.items() if not k.startswith("$")}
         return {
             "name": self.name,
             "description": self.description,
             "inputSchema": {
                 "type": "object",
-                **self.input_schema,
+                **schema,
             },
         }
 
@@ -72,7 +75,7 @@ class BaseAdapter(ABC):
         Returns:
             AuthContext with auth information
         """
-        return self._auth_provider.get_auth_context(request or {})
+        return self._auth_provider.get_auth_context(request if request is not None else {})
 
     @abstractmethod
     def get_routes(self) -> list[tuple[str, str, Callable[..., Any], dict[str, Any]]]:
@@ -106,6 +109,8 @@ class BaseAdapter(ABC):
         handler: Callable[..., Any],
         arguments: dict[str, Any],
         auth_context: AuthContext | None = None,
+        http_method: str | None = None,
+        route_path: str | None = None,
     ) -> Any:
         """Execute a tool by calling its handler with resolved arguments.
 
@@ -113,6 +118,8 @@ class BaseAdapter(ABC):
             handler: The route handler function
             arguments: Resolved arguments from MCP request
             auth_context: AuthContext with auth information
+            http_method: HTTP method of the originating route, when known
+            route_path: Path template of the originating route, when known
 
         Returns:
             The handler's return value, serialized appropriately

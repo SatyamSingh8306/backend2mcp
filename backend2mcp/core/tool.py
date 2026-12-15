@@ -6,7 +6,12 @@ import re
 from typing import Any, Callable
 
 # Route parameter syntaxes used by the supported frameworks.
-_BRACE_PARAM = re.compile(r"^\{(?P<name>[^{}]+)\}$")
+# Brace style (FastAPI/Starlette/aiohttp): ``{name}`` or ``{name:converter}``
+# where the converter may be a type name (``int``) or a regex (``\d+``); the
+# parameter name is always the part before the first colon.
+_BRACE_PARAM = re.compile(r"^\{(?P<name>[^{}:/]+)(?::[^{}]+)?\}$")
+# Angle style (Flask/Django/Quart): ``<name>`` or ``<converter:name>`` (also
+# Werkzeug's ``<converter(args):name>``); converter comes first.
 _ANGLE_PARAM = re.compile(r"^<(?:(?P<conv>[\w.]+(?:\([^>]*\))?):)?(?P<name>\w+)>$")
 _COLON_PARAM = re.compile(r"^:(?P<name>\w+)$")
 
@@ -23,6 +28,32 @@ def parse_path_parameter(segment: str) -> str | None:
         if match:
             return match.group("name")
     return None
+
+
+def normalize_name_first_path(path: str) -> str:
+    """Normalise ``<name[:type[...]]>`` / ``:name`` segments to ``<name>``.
+
+    Bottle and Sanic write typed parameters name-first (``<id:int>``,
+    ``<id:int=5>``), the opposite order to Flask/Django's
+    ``<int:id>``.  Those adapters run their raw paths through this
+    helper first so the shared converter-first parser stays correct.
+    """
+    segments = []
+    for segment in path.strip("/").split("/"):
+        if not segment:
+            continue
+        colon = _COLON_PARAM.match(segment)
+        if colon:
+            segments.append(f"<{colon.group('name')}>")
+            continue
+        if segment.startswith("<") and segment.endswith(">"):
+            inner = segment[1:-1]
+            name = re.split(r"[:=]", inner, maxsplit=1)[0]
+            if re.fullmatch(r"\w+", name):
+                segments.append(f"<{name}>")
+                continue
+        segments.append(segment)
+    return "/" + "/".join(segments) if segments else "/"
 
 
 def normalize_route_path(path: str) -> str:

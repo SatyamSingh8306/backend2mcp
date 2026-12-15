@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Use backend2mcp with Bottle: all three path syntaxes (:id, &lt;id&gt;, &lt;id:int&gt;), sync callbacks, and production deployment.">
+    <title>Bottle - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="production.html">Production</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">🍶 Bottle adapter</span>
+            <h1 style="font-size: 2.75rem;">Bottle + backend2mcp</h1>
+            <p>All three Bottle path syntaxes — <code>:id</code>, <code>&lt;id&gt;</code>, and typed <code>&lt;id:int&gt;</code> — produce correct tools.</p>
+        </div>
+    </section>
+
+    <section class="features" style="padding-top: 48px;">
+        <div class="container" style="max-width: 900px; margin: 0 auto;">
+            <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Install</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre>pip install backend2mcp[bottle]</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Quickstart</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Bottle</span></div><div class="code-content"><pre>from bottle import Bottle
+from backend2mcp.bottle import MCPAdapter
+
+app = Bottle()
+
+@app.route(&quot;/users/&lt;id:int&gt;&quot;, method=&quot;GET&quot;)
+def get_user(id):
+    return {&quot;id&quot;: id}
+
+if __name__ == &quot;__main__&quot;:
+    MCPAdapter(app).run()</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Run it</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre>backend2mcp run app:app --framework bottle</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">How Bottle works with backend2mcp</h2>
+            <h3 style="font-size: 1.25rem; margin: 28px 0 8px;">All three path syntaxes</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li><code>/users/:id</code>, <code>/users/&lt;id&gt;</code>, and <code>/users/&lt;id:int&gt;</code> all yield a parameter named <code>id</code>; <code>int</code>/<code>float</code> filters map to integer/number schema types.</li><li>Typed segments are normalized segment-wise — the colon in <code>&lt;id:int&gt;</code> is never mistaken for the <code>:id</code> style (a pre-0.3.0 corruption bug).</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Callbacks and methods</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Sync Bottle callbacks are called directly with keyword arguments by parameter name.</li><li>A route registered for multiple methods becomes one tool per method, named by the shared convention.</li></ul>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Authentication</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Pass an <code>auth_provider=</code> to the adapter and gate tools with <code>@mcp_tool(required_permissions=[...])</code>. Clients present credentials via the reserved <code>_auth_token</code> / <code>_api_key</code> / <code>_auth_headers</code> tool arguments. Full details in the <a href="production.html#auth">Production Guide</a>.</p>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">auth example</span></div><div class="code-content"><pre>from backend2mcp.core import BearerAuthProvider
+auth = BearerAuthProvider(validate_tokens=[&quot;s3cret&quot;])  # load from env in prod
+MCPAdapter(app, auth_provider=auth).run()  # from backend2mcp.bottle
+# Client calls: {&quot;name&quot;: &quot;get_user&quot;, &quot;arguments&quot;: {&quot;id&quot;: 1, &quot;_auth_token&quot;: &quot;s3cret&quot;}}</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Production deployment</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">backend2mcp runs as a supervised stdio process (one per MCP client session) — see the <a href="production.html#bottle">Production Guide section for Bottle</a> for host integration, Docker/systemd deployment, security checklist, and observability notes.</p>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Notes &amp; limits</h2>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Bottle's global <code>request</code> object is not populated during MCP calls — pass values as handler parameters (or see the auth context pattern on other framework pages).</li></ul>
+            <p style="color: var(--text-light); margin-top: 32px;">
+                Other frameworks: <a href="fastapi.html">FastAPI</a> · <a href="flask.html">Flask</a> · <a href="django.html">Django</a> · <a href="starlette.html">Starlette</a> · <a href="aiohttp.html">aiohttp</a> · <a href="sanic.html">Sanic</a> · <a href="quart.html">Quart</a> ·
+                <a href="frameworks.html">All frameworks</a>
+            </p>
+        </div>
+    </section>
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

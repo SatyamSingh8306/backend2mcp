@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-import re
 from typing import Any, Callable
 
 from bottle import Bottle
 
 from backend2mcp.core.auth import AuthProvider
 from backend2mcp.core.exceptions import RouteIntrospectionError
+from backend2mcp.core.schema import extract_schema_from_signature, schema_from_path
 from backend2mcp.core.simple import SimpleAdapter
 from backend2mcp.core.tool import mcp_tool  # noqa: F401 (re-export)
-from backend2mcp.core.tool import normalize_route_path
+from backend2mcp.core.tool import normalize_name_first_path
 
 __all__ = ["MCPAdapter", "mcp_tool"]
-
-_COLON_PARAM = re.compile(r":(\w+)")
 
 
 class MCPAdapter(SimpleAdapter):
@@ -47,8 +45,10 @@ class MCPAdapter(SimpleAdapter):
             callback = getattr(route, "callback", None)
             if callback is None:
                 continue
-            # Bottle supports both ``/:id`` and ``/<id>`` path syntaxes.
-            path = normalize_route_path(_COLON_PARAM.sub(r"<\1>", route.rule))
+            # Bottle supports ``/:id``, ``/<id>`` and typed ``/<id:int>``
+            # (name-first) syntaxes; normalise segment-wise so the colon
+            # in ``<id:int>`` is not mistaken for the ``:id`` style.
+            path = normalize_name_first_path(route.rule)
             methods = route.method
             if isinstance(methods, str):
                 methods = [methods]
@@ -56,3 +56,10 @@ class MCPAdapter(SimpleAdapter):
                 if method.upper() in ("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
                     routes.append((path, method.upper(), callback, route))
         return routes
+
+    def _extract_input_schema(
+        self, handler: Callable[..., Any], path: str = "", config: Any = None
+    ) -> dict[str, Any]:
+        original = getattr(config, "rule", None) or path
+        path_params = schema_from_path(original, angle_style="name_first")
+        return extract_schema_from_signature(handler, path_params=path_params or None)

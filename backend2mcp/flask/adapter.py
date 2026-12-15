@@ -5,6 +5,7 @@ from __future__ import annotations
 import inspect
 import re
 from typing import Any, Callable
+from urllib.parse import quote
 
 from flask import Flask
 from werkzeug.routing import Rule
@@ -13,14 +14,19 @@ from backend2mcp.core.adapter import BaseAdapter, ToolInfo
 from backend2mcp.core.auth import AuthContext, AuthProvider
 from backend2mcp.core.exceptions import RouteIntrospectionError, ToolExecutionError
 from backend2mcp.core.schema import (
+    converter_instance_schema,
     extract_schema_from_signature,
     route_to_description,
-    type_to_json_schema,
 )
 from backend2mcp.core.tool import build_tool_name, mcp_tool  # noqa: F401 (re-export)
 
 __all__ = ["MCPAdapter", "mcp_tool"]
-from backend2mcp.core.utils import normalize_result, prepare_execution_arguments, run_coroutine_sync
+from backend2mcp.core.utils import (
+    is_coroutine_handler,
+    normalize_result,
+    prepare_execution_arguments,
+    run_coroutine_sync,
+)
 
 _CONVERTER_ARG = re.compile(r"<(?:(?P<conv>[\w.]+(?:\([^>]*\))?):)?(?P<name>\w+)>")
 
@@ -31,14 +37,20 @@ def _normalize_flask_path(rule: str) -> str:
 
 
 def _converter_json_type(converter: Any) -> str:
-    name = type(converter).__name__.lower()
-    if "integer" in name or name.startswith("int"):
-        return "integer"
-    if "float" in name or "decimal" in name:
-        return "number"
-    if "uuid" in name:
-        return "string"
-    return "string"
+    return str(converter_instance_schema(converter)["type"])
+
+
+_PLACEHOLDER = re.compile(r"<(?:[\w.]+(?:\([^>]*\))?:)?(?P<name>\w+)>")
+
+
+def _fill_path(template: str, arguments: dict[str, Any]) -> str:
+    def replace(match: re.Match[str]) -> str:
+        name = match.group("name")
+        if name in arguments:
+            return quote(str(arguments[name]), safe="")
+        return match.group(0)
+
+    return _PLACEHOLDER.sub(replace, template)
 
 
 class MCPAdapter(BaseAdapter):
@@ -122,6 +134,8 @@ class MCPAdapter(BaseAdapter):
         handler: Callable[..., Any],
         arguments: dict[str, Any],
         auth_context: AuthContext | None = None,
+        http_method: str | None = None,
+        route_path: str | None = None,
     ) -> Any:
         try:
             app = self.get_app()
@@ -130,11 +144,47 @@ class MCPAdapter(BaseAdapter):
                 str(key): str(value)
                 for key, value in (auth_context.headers if auth_context else {}).items()
             }
+            method = (http_method or "GET").upper()
+            template = route_path
+            if template is None:
+                # Cache endpoint -> candidate rules; rebuilt when the
+                # app's view-function count changes.
+                cache_key = len(app.view_functions)
+                cache = getattr(self, "_rule_cache", None)
+                if cache is None or cache[0] != cache_key:
+                    by_handler: dict[Any, list[Any]] = {}
+                    for rule in app.url_map.iter_rules():
+                        view_func = app.view_functions.get(getattr(rule, "endpoint", None))
+                        if view_func is not None:
+                            by_handler.setdefault(view_func, []).append(rule)
+                    cache = (cache_key, by_handler)
+                    self._rule_cache = cache
+                for rule in cache[1].get(handler, ()):
+                    if set(getattr(rule, "arguments", ()) or ()) <= set(arguments):
+                        template = _normalize_flask_path(rule.rule)
+                        methods = (getattr(rule, "methods", None) or set()) - {
+                            "HEAD",
+                            "OPTIONS",
+                        }
+                        if method not in methods and methods:
+                            method = sorted(methods)[0]
+                        break
+            path = _fill_path(template, arguments) if template else "/"
+            is_body_method = method not in ("GET", "HEAD", "DELETE")
+            scalar_args = {
+                key: value
+                for key, value in arguments.items()
+                if isinstance(value, (str, int, float, bool)) or value is None
+            }
             with app.app_context():
                 with app.test_request_context(
-                    "/", json=dict(arguments), query_string=dict(arguments), headers=headers
+                    path,
+                    method=method,
+                    json=dict(arguments) if is_body_method else None,
+                    query_string=dict(scalar_args) if not is_body_method else None,
+                    headers=headers,
                 ):
-                    if inspect.iscoroutinefunction(handler):
+                    if is_coroutine_handler(handler):
                         result = run_coroutine_sync(handler(**exec_args))
                     else:
                         result = handler(**exec_args)

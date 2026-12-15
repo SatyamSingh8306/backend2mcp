@@ -47,8 +47,10 @@ class TestTypeConversion:
         assert type_to_json_schema(bool) == {"type": "boolean"}
 
     def test_optional_unwraps(self):
-        assert type_to_json_schema(Optional[int]) == {"type": "integer"}
-        assert type_to_json_schema(int | None) == {"type": "integer"}
+        # None is preserved as an explicit null branch, not dropped.
+        expected = {"anyOf": [{"type": "integer"}, {"type": "null"}]}
+        assert type_to_json_schema(Optional[int]) == expected
+        assert type_to_json_schema(int | None) == expected
 
     def test_union(self):
         assert type_to_json_schema(int | str) == {
@@ -80,7 +82,8 @@ class TestTypeConversion:
         assert props["age"]["default"] == 18
         assert props["age"]["description"] == "Age in years"
         assert props["tags"]["items"] == {"type": "string"}
-        assert props["address"]["type"] == "object"
+        assert props["address"]["anyOf"][0]["type"] == "object"
+        assert props["address"]["anyOf"][1] == {"type": "null"}
 
     def test_dataclass(self):
         schema = type_to_json_schema(Point)
@@ -99,7 +102,7 @@ class TestTypeConversion:
             child: "Node | None" = None
 
         schema = type_to_json_schema(Node)
-        assert schema["properties"]["child"]["type"] == "object"
+        assert schema["properties"]["child"]["anyOf"][0]["type"] == "object"
 
 
 class TestSignatureExtraction:
@@ -132,7 +135,7 @@ class TestPathHelpers:
     def test_schema_from_path(self):
         assert schema_from_path("/users/{id}/<int:age>/:slug") == {
             "id": {"type": "string"},
-            "age": {"type": "string"},
+            "age": {"type": "integer"},
             "slug": {"type": "string"},
         }
 

@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Use backend2mcp with Starlette: typed path parameters, mounted sub-applications, endpoint handlers, and production deployment.">
+    <title>Starlette - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="production.html">Production</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">⭐ Starlette adapter</span>
+            <h1 style="font-size: 2.75rem;">Starlette + backend2mcp</h1>
+            <p>ASGI routes with typed converters and mounted sub-applications — including regex path parameters.</p>
+        </div>
+    </section>
+
+    <section class="features" style="padding-top: 48px;">
+        <div class="container" style="max-width: 900px; margin: 0 auto;">
+            <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Install</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre>pip install backend2mcp[starlette]</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Quickstart</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — Starlette</span></div><div class="code-content"><pre>from starlette.applications import Starlette
+from starlette.responses import JSONResponse
+from starlette.routing import Route
+from backend2mcp.starlette import MCPAdapter
+
+async def get_user(id: int):
+    return JSONResponse({&quot;id&quot;: id})
+
+app = Starlette(routes=[Route(&quot;/users/{id:int}&quot;, get_user)])
+
+if __name__ == &quot;__main__&quot;:
+    MCPAdapter(app).run()</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Run it</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre>backend2mcp run app:app --framework starlette</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">How Starlette works with backend2mcp</h2>
+            <h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Typed path parameters</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li><code>{id:int}</code> → tool <code>get_by_id</code> with <code>id</code> as integer; <code>{id:\d+}</code> regex converters likewise map to integer.</li><li>A concrete handler annotation (<code>id: int</code>) wins over the generic string default for bare <code>{id}</code> params.</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Mounted sub-applications</h3><div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Mount routes are exposed with their prefix</span></div><div class="code-content"><pre>app = Starlette(routes=[
+    Mount(&quot;/api&quot;, routes=[Route(&quot;/users/{id}&quot;, get_user)]),
+])
+# Tool path: /api/users/&lt;id&gt;  (previously dropped entirely)</pre></div></div><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Nested mounts compose prefixes recursively.</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Endpoint handlers</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Handlers declaring <code>request</code> receive a lightweight stand-in whose <code>path_params</code>/<code>query_params</code>/<code>match_info</code> come from the tool arguments; other parameters bind by name.</li><li>WebSocket routes and host routes are not exposed as tools.</li></ul>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Authentication</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Pass an <code>auth_provider=</code> to the adapter and gate tools with <code>@mcp_tool(required_permissions=[...])</code>. Clients present credentials via the reserved <code>_auth_token</code> / <code>_api_key</code> / <code>_auth_headers</code> tool arguments. Full details in the <a href="production.html#auth">Production Guide</a>.</p>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">auth example</span></div><div class="code-content"><pre>from backend2mcp.core import BearerAuthProvider
+auth = BearerAuthProvider(validate_tokens=[&quot;s3cret&quot;])  # load from env in prod
+MCPAdapter(app, auth_provider=auth).run()  # from backend2mcp.starlette
+# Client calls: {&quot;name&quot;: &quot;get_user&quot;, &quot;arguments&quot;: {&quot;id&quot;: 1, &quot;_auth_token&quot;: &quot;s3cret&quot;}}</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Production deployment</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">backend2mcp runs as a supervised stdio process (one per MCP client session) — see the <a href="production.html#starlette">Production Guide section for Starlette</a> for host integration, Docker/systemd deployment, security checklist, and observability notes.</p>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Notes &amp; limits</h2>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>FastAPI apps are detected as FastAPI by the CLI even though they subclass Starlette — pass <code>--framework starlette</code> explicitly only for plain Starlette apps.</li></ul>
+            <p style="color: var(--text-light); margin-top: 32px;">
+                Other frameworks: <a href="fastapi.html">FastAPI</a> · <a href="flask.html">Flask</a> · <a href="django.html">Django</a> · <a href="aiohttp.html">aiohttp</a> · <a href="sanic.html">Sanic</a> · <a href="bottle.html">Bottle</a> · <a href="quart.html">Quart</a> ·
+                <a href="frameworks.html">All frameworks</a>
+            </p>
+        </div>
+    </section>
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

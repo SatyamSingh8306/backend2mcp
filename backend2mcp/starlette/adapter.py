@@ -6,7 +6,7 @@ import inspect
 from typing import Any, Callable
 
 from starlette.applications import Starlette
-from starlette.routing import Route
+from starlette.routing import Mount, Route
 
 from backend2mcp.core.auth import AuthProvider
 from backend2mcp.core.exceptions import RouteIntrospectionError
@@ -44,14 +44,24 @@ class MCPAdapter(SimpleAdapter):
 
     def get_routes(self) -> list[tuple[str, str, Callable[..., Any], Any]]:
         routes: list[tuple[str, str, Callable[..., Any], Any]] = []
-        for route in getattr(self.get_app(), "routes", []):
-            if not isinstance(route, Route):
-                continue  # Mounts, WebSocketRoute, etc. are not MCP tools.
-            endpoint = route.endpoint
-            if endpoint is None:
-                continue
-            path = normalize_route_path(route.path)
-            for method in sorted(getattr(route, "methods", ()) or ()):
-                if method.upper() in _HTTP_METHODS:
-                    routes.append((path, method.upper(), endpoint, route))
+
+        def walk(route_list: Any, prefix: str = "") -> None:
+            for route in route_list or ():
+                if isinstance(route, Mount):
+                    # Routes mounted under a sub-application keep their
+                    # relative paths; prefix them with the mount point
+                    # instead of dropping them entirely.
+                    walk(getattr(route, "routes", []), prefix + route.path.rstrip("/"))
+                    continue
+                if not isinstance(route, Route):
+                    continue  # WebSocketRoute, Host, etc. are not MCP tools.
+                endpoint = route.endpoint
+                if endpoint is None:
+                    continue
+                path = normalize_route_path(prefix + route.path)
+                for method in sorted(getattr(route, "methods", ()) or ()):
+                    if method.upper() in _HTTP_METHODS:
+                        routes.append((path, method.upper(), endpoint, route))
+
+        walk(getattr(self.get_app(), "routes", []))
         return routes

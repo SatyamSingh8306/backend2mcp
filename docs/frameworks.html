@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="backend2mcp adapters for FastAPI, Flask, Django, Starlette, aiohttp, Sanic, Bottle and Quart — one interface, eight Python frameworks.">
+    <title>Frameworks - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="production.html">Production</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">8 frameworks, one interface</span>
+            <h1 style="font-size: 2.75rem;">Supported Frameworks</h1>
+            <p>Industry-standard Python web frameworks out of the box. Every adapter accepts the same <code>MCPAdapter(app).run()</code> API, plus optional <code>auth_provider=</code> and <code>server_name=</code>.</p>
+        </div>
+    </section>
+
+    <section class="frameworks" style="padding-top: 48px;">
+        <div class="container">
+            <div class="framework-grid">
+                <div class="framework-card">
+                    <div class="icon">⚡</div>
+                    <h4><a href="fastapi.html">FastAPI</a></h4>
+                    <p>Full Pydantic support, async handlers, automatic documentation. Request bodies round-trip and <code>Depends</code>/<code>Header</code> params resolve to real values (fixed in 0.3.0).</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[fastapi]</code></p>
+                    <p><code>from backend2mcp.fastapi import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">🌶️</div>
+                    <h4><a href="flask.html">Flask</a></h4>
+                    <p>Route converters, extensions support, lightweight. Handlers run in a real request context with the correct method and path.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[flask]</code></p>
+                    <p><code>from backend2mcp.flask import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">🎪</div>
+                    <h4><a href="django.html">Django</a></h4>
+                    <p>URL patterns, path converters, class-based views. <code>include()</code> prefixes, parent converters, <code>re_path</code> groups, and <code>as_view()</code> initkwargs are all preserved.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[django]</code></p>
+                    <p><code>from backend2mcp.django import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">⭐</div>
+                    <h4><a href="starlette.html">Starlette</a></h4>
+                    <p>ASGI routes, async handlers, typed path parameters (<code>{id:int}</code> and regex converters), including routes mounted under sub-applications.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[starlette]</code></p>
+                    <p><code>from backend2mcp.starlette import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">🌊</div>
+                    <h4><a href="aiohttp.html">aiohttp</a></h4>
+                    <p>Async web routes and dynamic resources, including regex path variables like <code>{id:\d+}</code>.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[aiohttp]</code></p>
+                    <p><code>from backend2mcp.aiohttp import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">🚀</div>
+                    <h4><a href="sanic.html">Sanic</a></h4>
+                    <p>High-performance async HTTP routes. Sanic's name-first typed params (<code>&lt;id:int&gt;</code>) parse to the correct parameter names and types.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[sanic]</code></p>
+                    <p><code>from backend2mcp.sanic import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">🍶</div>
+                    <h4><a href="bottle.html">Bottle</a></h4>
+                    <p>Micro-framework routes with both path syntaxes — <code>:id</code>, <code>&lt;id&gt;</code>, and typed <code>&lt;id:int&gt;</code>.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[bottle]</code></p>
+                    <p><code>from backend2mcp.bottle import MCPAdapter</code></p>
+                </div>
+                <div class="framework-card">
+                    <div class="icon">⚡</div>
+                    <h4><a href="quart.html">Quart</a></h4>
+                    <p>Async Flask-style routing and converters, executed inside a real Quart app/request context with converter-accurate schemas.</p>
+                    <p style="margin-top: 12px;"><code>pip install backend2mcp[quart]</code></p>
+                    <p><code>from backend2mcp.quart import MCPAdapter</code></p>
+                </div>
+            </div>
+
+            <p style="text-align: center; color: var(--text-light); margin-top: 48px;">
+                Not sure which you have? The CLI auto-detects:
+                <code>backend2mcp run app:app</code> — or name it explicitly with <code>--framework fastapi</code>.
+                See <a href="getting-started.html">Getting Started</a> for examples.
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

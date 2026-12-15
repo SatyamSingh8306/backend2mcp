@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Install backend2mcp and convert your FastAPI, Flask, Django, Starlette, aiohttp, Sanic, Bottle, or Quart app into an MCP server in minutes.">
+    <title>Getting Started - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="production.html">Production</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">v0.3.0</span>
+            <h1 style="font-size: 2.75rem;">Getting Started</h1>
+            <p>Install, import, run. That's it — your existing routes become MCP tools.</p>
+        </div>
+    </section>
+
+    <section class="code-section" id="usage" style="padding-top: 48px;">
+        <div class="container">
+            <h2 style="font-size: 1.75rem; margin-bottom: 8px;">Install</h2>
+            <p style="color: var(--text-light); margin-bottom: 24px;">Install the core package plus support for the frameworks you use, or everything at once:</p>
+            <div class="code-block" style="margin-bottom: 48px;">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">Terminal</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="comment"># Core package</span>
+$ pip install backend2mcp
+
+<span class="comment"># With framework support (pick yours, or all)</span>
+$ pip install backend2mcp[fastapi]
+$ pip install backend2mcp[all]   <span class="comment"># every supported framework</span></pre>
+                </div>
+            </div>
+
+            <h2 style="font-size: 1.75rem; margin-bottom: 8px;">Run your app as an MCP server</h2>
+            <p style="color: var(--text-light); margin-bottom: 24px;">Every adapter has the same API: import <code>MCPAdapter</code> from <code>backend2mcp.&lt;framework&gt;</code> and call <code>.run()</code>.</p>
+
+            <div class="code-tabs">
+                <button class="code-tab active" onclick="showCode('fastapi')">FastAPI</button>
+                <button class="code-tab" onclick="showCode('flask')">Flask</button>
+                <button class="code-tab" onclick="showCode('django')">Django</button>
+                <button class="code-tab" onclick="showCode('cli')">CLI</button>
+            </div>
+
+            <div class="code-block" id="code-fastapi">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">main.py</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="keyword">from</span> fastapi <span class="keyword">import</span> FastAPI
+<span class="keyword">from</span> backend2mcp.fastapi <span class="keyword">import</span> MCPAdapter
+
+app = FastAPI()
+
+<span class="decorator">@app.get</span>(<span class="string">"/users/{id}"</span>)
+<span class="keyword">async def</span> <span class="function">get_user</span>(id: <span class="keyword">int</span>):
+    <span class="keyword">return</span> {<span class="string">"id"</span>: id, <span class="string">"name"</span>: <span class="string">"Satyam"</span>}
+
+MCPAdapter(app).run()</pre>
+                </div>
+            </div>
+
+            <div class="code-block" id="code-flask" style="display: none;">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">main.py</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="keyword">from</span> flask <span class="keyword">import</span> Flask
+<span class="keyword">from</span> backend2mcp.flask <span class="keyword">import</span> MCPAdapter
+
+app = Flask(<span class="string">__name__</span>)
+
+<span class="decorator">@app.route</span>(<span class="string">"/users/&lt;int:id&gt;"</span>)
+<span class="keyword">def</span> <span class="function">get_user</span>(id):
+    <span class="keyword">return</span> {<span class="string">"id"</span>: id, <span class="string">"name"</span>: <span class="string">"Satyam"</span>}
+
+MCPAdapter(app).run()</pre>
+                </div>
+            </div>
+
+            <div class="code-block" id="code-django" style="display: none;">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">urls.py</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="keyword">from</span> django.urls <span class="keyword">import</span> path
+<span class="keyword">from</span> backend2mcp.django <span class="keyword">import</span> MCPAdapter
+
+urlpatterns = [
+    path(<span class="string">"users/&lt;int:id&gt;/"</span>, views.get_user),
+]
+
+MCPAdapter(urlpatterns=urlpatterns).run()</pre>
+                </div>
+            </div>
+
+            <div class="code-block" id="code-cli" style="display: none;">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">Terminal</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="comment"># Run with auto-detection</span>
+$ backend2mcp run app:app
+
+<span class="comment"># Inspect exposed tools without starting the server</span>
+$ backend2mcp list-tools app:app
+
+<span class="comment"># Explicit framework</span>
+$ backend2mcp run app:app --framework fastapi</pre>
+                </div>
+            </div>
+
+            <h2 style="font-size: 1.75rem; margin: 48px 0 8px;">Customize tools with <code>@mcp_tool</code></h2>
+            <p style="color: var(--text-light); margin-bottom: 24px;">Override names, descriptions, schemas, or hide routes — and gate tools behind permissions:</p>
+            <div class="code-block" style="margin-bottom: 48px;">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">main.py</span>
+                </div>
+                <div class="code-content">
+                    <pre><span class="keyword">from</span> backend2mcp.fastapi <span class="keyword">import</span> MCPAdapter, mcp_tool
+
+<span class="decorator">@app.get</span>(<span class="string">"/users/{id}"</span>)
+<span class="decorator">@mcp_tool</span>(
+    name=<span class="string">"get_user"</span>,
+    description=<span class="string">"Get a user by their ID"</span>,
+    required_permissions=[<span class="string">"read"</span>],
+    tags=[<span class="string">"users"</span>],
+)
+<span class="keyword">async def</span> <span class="function">get_user</span>(id: <span class="keyword">int</span>):
+    <span class="keyword">return</span> {<span class="string">"id"</span>: id}</pre>
+                </div>
+            </div>
+
+            <h2 style="font-size: 1.75rem; margin-bottom: 8px;">Presenting credentials over MCP</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">MCP runs over stdio — there is no HTTP request to carry headers. Clients present credentials as reserved tool-call arguments (stripped before your handler runs, never shown in any schema):</p>
+            <div class="code-block">
+                <div class="code-header">
+                    <div class="code-dots">
+                        <span class="code-dot red"></span>
+                        <span class="code-dot yellow"></span>
+                        <span class="code-dot green"></span>
+                    </div>
+                    <span style="color: #888; font-size: 0.875rem;">tool call</span>
+                </div>
+                <div class="code-content">
+                    <pre>{ <span class="string">"name"</span>: <span class="string">"get_user"</span>, <span class="string">"arguments"</span>: { <span class="string">"id"</span>: 42, <span class="string">"_auth_token"</span>: <span class="string">"s3cret"</span> } }
+<span class="comment"># _auth_token  -> Authorization: Bearer s3cret
+# _api_key     -> X-API-Key: &lt;key&gt;
+# _auth_headers -> raw header mapping merge</span></pre>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+
+    <script>
+        function showCode(framework) {
+            document.querySelectorAll('[id^="code-"]').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.code-tab').forEach(el => el.classList.remove('active'));
+            document.getElementById('code-' + framework).style.display = 'block';
+            event.target.classList.add('active');
+        }
+    </script>
+</body>
+</html>

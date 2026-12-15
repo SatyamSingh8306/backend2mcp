@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="What's new in backend2mcp 0.3.0: hardened adapters, authentication over MCP, and up to ~40x faster tool execution.">
+    <title>What's New in 0.3.0 - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="production.html">Production</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">New in v0.3.0</span>
+            <h1 style="font-size: 2.75rem;">Hardened &amp; Much Faster</h1>
+            <p>A full audit-and-optimization pass: 25+ bugs fixed, auth that actually works over MCP, and up to ~40&times; lower tool-call latency.</p>
+            <div class="hero-stats">
+                <div class="hero-stat">
+                    <div class="stat-value">108</div>
+                    <div class="stat-label">tests passing</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="stat-value">25+</div>
+                    <div class="stat-label">bugs fixed</div>
+                </div>
+                <div class="hero-stat">
+                    <div class="stat-value">~10&times;</div>
+                    <div class="stat-label">faster end-to-end dispatch</div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <section class="features" id="whats-new" style="padding-top: 48px;">
+        <div class="container">
+            <div class="features-grid">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+                    </div>
+                    <h3>Up to ~40&times; Faster Tool Calls</h3>
+                    <p>Persistent event loops replace per-call loop creation, and handler introspection (signatures, type hints, route lookups) is cached. Async FastAPI execution dropped from ~1.1&nbsp;ms to ~27&nbsp;&micro;s per call in local benchmarks.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                    </div>
+                    <h3>Authentication Over MCP</h3>
+                    <p>Clients can now present credentials as reserved arguments (<code>_auth_token</code>, <code>_api_key</code>, <code>_auth_headers</code>) or SDK 2.x request metadata — so <code>required_permissions</code> checks are finally reachable in real deployments.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="M22 4L12 14.01l-3-3"/></svg>
+                    </div>
+                    <h3>FastAPI Bodies &amp; Dependencies Fixed</h3>
+                    <p>Pydantic request bodies round-trip correctly, and <code>Depends</code>/<code>Header</code>/<code>Cookie</code> parameters now appear in tool schemas and resolve to real values instead of leaking framework sentinel objects.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg>
+                    </div>
+                    <h3>Typed Path Params Everywhere</h3>
+                    <p><code>{id:int}</code>, <code>&lt;int:id&gt;</code>, Bottle/Sanic <code>&lt;id:int&gt;</code> and aiohttp regex params all resolve to the right parameter name and JSON Schema type — no more phantom parameters or misnamed tools.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></svg>
+                    </div>
+                    <h3>Django include() &amp; re_path</h3>
+                    <p>Nested <code>include()</code> prefixes and parent converters are preserved, regex routes produce clean tool names, and class-based views keep their <code>as_view()</code> initkwargs.</p>
+                </div>
+
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><path d="M4 22v-7"/></svg>
+                    </div>
+                    <h3>CLI &amp; Collision Fixes</h3>
+                    <p>The CLI no longer corrupts the MCP stdio handshake, colliding tool names are disambiguated instead of silently dropped, and mounted sub-application routes (Starlette/FastAPI) are now exposed.</p>
+                </div>
+            </div>
+
+            <p style="text-align: center; color: var(--text-light); margin-top: 48px;">
+                Full details in the <a href="https://github.com/SatyamSingh8306/backend2mcp/blob/main/CHANGELOG.md" target="_blank">CHANGELOG</a>.
+                Ready to try it? <a href="getting-started.html">Get started</a> — two lines of code.
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

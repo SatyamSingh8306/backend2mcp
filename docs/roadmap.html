@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="backend2mcp roadmap: Python frameworks done, JavaScript and Java next, then Go.">
+    <title>Roadmap - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="production.html">Production</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">Roadmap</span>
+            <h1 style="font-size: 2.75rem;">Where backend2mcp Is Headed</h1>
+            <p>Expanding to all major web frameworks, one ecosystem at a time.</p>
+        </div>
+    </section>
+
+    <section class="features" id="roadmap" style="padding-top: 48px;">
+        <div class="container">
+            <div class="features-grid" style="max-width: 800px; margin: 0 auto;">
+                <div class="feature-card">
+                    <h3>Phase 1 ✓ &middot; Done</h3>
+                    <p>Python: FastAPI, Flask, Django, Starlette, aiohttp, Sanic, Bottle, Quart — hardened in 0.3.0 with typed path params, dependency resolution, and mount support.</p>
+                </div>
+                <div class="feature-card">
+                    <h3>Phase 2</h3>
+                    <p>JavaScript: Express, NestJS, Fastify</p>
+                </div>
+                <div class="feature-card">
+                    <h3>Phase 3</h3>
+                    <p>Java: Spring Boot, Quarkus</p>
+                </div>
+                <div class="feature-card">
+                    <h3>Phase 4</h3>
+                    <p>Go: Gin, Fiber, Echo</p>
+                </div>
+            </div>
+
+            <p style="text-align: center; color: var(--text-light); margin-top: 48px;">
+                Want a framework sooner? Open an issue on
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a> —
+                adapters follow a small interface (<code>get_routes</code>, <code>introspect_route</code>, <code>execute_tool</code>),
+                and simple tuple-based frameworks can subclass <code>SimpleAdapter</code>.
+            </p>
+        </div>
+    </section>
+
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>

@@ -111,10 +111,11 @@ class BearerAuthProvider(AuthProvider):
 
         auth_header = _header_get(headers, self.token_header)
 
-        if not auth_header.startswith(f"{self.token_prefix} "):
+        # Scheme matching is case-insensitive (RFC 9110 §11.1).
+        scheme, separator, token = auth_header.partition(" ")
+        if not separator or scheme.lower() != self.token_prefix.lower():
             return AuthContext()
-
-        token = auth_header[len(self.token_prefix) + 1 :]
+        token = token.strip()
 
         # Validate if we have a token whitelist
         if self.valid_tokens and token not in self.valid_tokens:
@@ -129,6 +130,14 @@ class BearerAuthProvider(AuthProvider):
 
     def _extract_headers(self, request: Any) -> dict[str, str]:
         """Extract headers from framework-specific request."""
+        # Plain dicts: the MCP transport supplies ``{"headers": {...}}``
+        # (or a bare header mapping) since there is no HTTP request object.
+        if isinstance(request, dict):
+            nested = request.get("headers")
+            if isinstance(nested, dict):
+                return {str(k): str(v) for k, v in nested.items()}
+            return {str(k): str(v) for k, v in request.items() if isinstance(v, str)}
+
         # FastAPI/Starlette
         if hasattr(request, "headers"):
             return dict(request.headers)
@@ -179,8 +188,23 @@ class APIKeyAuthProvider(AuthProvider):
 
     def get_auth_context(self, request: Any) -> AuthContext:
         """Extract API key from header or query param."""
+        # Plain dicts supplied by the MCP transport.
+        if isinstance(request, dict):
+            raw_headers = request.get("headers")
+            headers = (
+                {str(k): str(v) for k, v in raw_headers.items()} if isinstance(raw_headers, dict) else {}
+            )
+            api_key = _header_get(headers, self.header_name)
+            if not api_key:
+                for source_key in ("query_params", "args", "GET", "query_string"):
+                    source = request.get(source_key)
+                    if isinstance(source, dict) and source.get(self.query_param):
+                        api_key = str(source[self.query_param])
+                        break
+                if not api_key and isinstance(request.get(self.query_param), str):
+                    api_key = request[self.query_param]
         # FastAPI/Starlette
-        if hasattr(request, "headers"):
+        elif hasattr(request, "headers"):
             headers = dict(request.headers)
             api_key = _header_get(headers, self.header_name) or request.query_params.get(self.query_param)
         # Flask
@@ -225,7 +249,12 @@ class HeaderInjectionAuthProvider(AuthProvider):
     def get_auth_context(self, request: Any) -> AuthContext:
         """Return context with injected headers."""
         # Extract request headers
-        if hasattr(request, "headers"):
+        if isinstance(request, dict):
+            nested = request.get("headers")
+            request_headers = (
+                {str(k): str(v) for k, v in nested.items()} if isinstance(nested, dict) else {}
+            )
+        elif hasattr(request, "headers"):
             request_headers = dict(request.headers)
         elif hasattr(request, "environ"):
             request_headers = {}
@@ -261,9 +290,18 @@ class _CombinedAuthProvider(AuthProvider):
         self.providers = providers
 
     def get_auth_context(self, request: Any) -> AuthContext:
-        """Try each provider, return first non-empty context."""
-        for provider in self.providers:
-            context = provider.get_auth_context(request)
-            if context.token or context.user_id or context.permissions:
+        """Try each provider, return first non-empty context.
+
+        A provider that actually authenticated the caller (token or user
+        ID) wins over one that merely grants ambient permissions (e.g.
+        ``HeaderInjectionAuthProvider``), which only *looks* like a match
+        and would otherwise mask every provider listed after it.
+        """
+        contexts = [provider.get_auth_context(request) for provider in self.providers]
+        for context in contexts:
+            if context.token or context.user_id:
+                return context
+        for context in contexts:
+            if context.permissions:
                 return context
         return AuthContext()

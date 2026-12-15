@@ -8,9 +8,10 @@ from sanic import Sanic
 
 from backend2mcp.core.auth import AuthProvider
 from backend2mcp.core.exceptions import RouteIntrospectionError
+from backend2mcp.core.schema import extract_schema_from_signature, schema_from_path
 from backend2mcp.core.simple import SimpleAdapter
 from backend2mcp.core.tool import mcp_tool  # noqa: F401 (re-export)
-from backend2mcp.core.tool import normalize_route_path
+from backend2mcp.core.tool import normalize_name_first_path
 
 __all__ = ["MCPAdapter", "mcp_tool"]
 
@@ -44,9 +45,18 @@ class MCPAdapter(SimpleAdapter):
             handler = getattr(route, "handler", None)
             if handler is None:
                 continue
-            path = normalize_route_path(getattr(route, "uri", "/") or "/")
+            # Sanic parameters are name-first: ``<id:int>`` means the
+            # parameter is ``id`` with an ``int`` converter.
+            path = normalize_name_first_path(getattr(route, "uri", "/") or "/")
             methods = getattr(route, "methods", ()) or ()
             for method in sorted(methods):
                 if method.upper() in ("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"):
                     routes.append((path, method.upper(), handler, route))
         return routes
+
+    def _extract_input_schema(
+        self, handler: Callable[..., Any], path: str = "", config: Any = None
+    ) -> dict[str, Any]:
+        original = getattr(config, "uri", None) or path
+        path_params = schema_from_path(original, angle_style="name_first")
+        return extract_schema_from_signature(handler, path_params=path_params or None)

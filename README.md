@@ -6,6 +6,18 @@
 
 `backend2mcp` automatically exposes your existing Python web API routes as MCP tools. No HTTP servers, no proxies, no code generation—just import and run.
 
+## What's New in 0.3.0
+
+A full audit, hardening, and performance pass:
+
+- **Performance**: persistent event loops and cached handler introspection cut tool-call latency dramatically (local benchmarks: async FastAPI execution ~1.1 ms → ~27 µs per call; end-to-end MCP dispatch ~1.5 ms → ~155 µs).
+- **Auth over MCP**: clients can present credentials via the reserved `_auth_token` / `_api_key` / `_auth_headers` arguments (or SDK 2.x request metadata), making `required_permissions` reachable in real deployments.
+- **FastAPI**: Pydantic request bodies round-trip correctly; `Depends`/`Header`/`Cookie` parameters appear in schemas and resolve to real values.
+- **Path parameters**: typed params (`{id:int}`, `<int:id>`, Bottle/Sanic `<id:int>`, aiohttp regexes) resolve to correct names and JSON Schema types in every framework.
+- **Django**: `include()` prefixes/converters preserved, `re_path` routes produce clean tool names, class-based views keep `as_view()` initkwargs.
+- **CLI & server**: CLI diagnostics go to stderr (no more corrupt stdio handshake); tool-name collisions are disambiguated with a warning instead of silently dropped; mounted Starlette/FastAPI sub-app routes are exposed.
+- 25+ regression tests added (108 tests passing total). See [CHANGELOG.md](CHANGELOG.md).
+
 ## Installation
 
 Install the core package:
@@ -239,6 +251,47 @@ async def get_user(id: int, auth_context: AuthContext = None):
 
 adapter = MCPAdapter(app, auth_provider=auth)
 ```
+
+### Presenting credentials over MCP
+
+MCP runs over stdio — there is no HTTP request to carry headers. A client
+presents credentials as reserved tool-call arguments, which are stripped
+before your handler runs and never appear in any tool's schema:
+
+| Argument | Effect |
+|---|---|
+| `_auth_token` | Sent as `Authorization: Bearer <token>` (or used as-is if it already contains a scheme) |
+| `_api_key` | Sent as `X-API-Key: <key>` |
+| `_auth_headers` | Raw header mapping merged into the auth context |
+
+On MCP SDK 2.x, credentials may instead be supplied in the call's
+`_meta` (`authorization`, `x-api-key`, ...). Tools annotated with
+`required_permissions` are checked against the resulting `AuthContext`.
+
+## Production Deployment
+
+backend2mcp runs as an **MCP server over stdio**: one supervised process per MCP client session, launched by your MCP host (Claude Desktop, IDE, or your own service). stdout is reserved for JSON-RPC — never `print()` from handlers; log to stderr. See the [Production Guide](docs/production.html) for the full process model, deployment topologies (host-launched, container, systemd), auth setup, and a security/operations checklist.
+
+Per-framework production entrypoints (dedicated module or the CLI — equivalent):
+
+Detailed per-framework guides (install, quickstart, how each framework's features map to tools, auth, and limits) live on the docs site:
+
+| Framework | Docs | Install | CLI | Programmatic |
+|---|---|---|---|---|
+| FastAPI | [FastAPI guide](https://satyamsingh8306.github.io/backend2mcp/fastapi.html) | `backend2mcp[fastapi]` | `backend2mcp run app:app --framework fastapi` | `MCPAdapter(app).run()` |
+| Flask | [Flask guide](https://satyamsingh8306.github.io/backend2mcp/flask.html) | `backend2mcp[flask]` | `backend2mcp run app:app --framework flask` | `MCPAdapter(app).run()` |
+| Django | [Django guide](https://satyamsingh8306.github.io/backend2mcp/django.html) | `backend2mcp[django]` | `DJANGO_SETTINGS_MODULE=proj.settings backend2mcp run proj.urls:urlpatterns` | `MCPAdapter(urlpatterns=urlpatterns).run()` after `django.setup()` |
+| Starlette | [Starlette guide](https://satyamsingh8306.github.io/backend2mcp/starlette.html) | `backend2mcp[starlette]` | `backend2mcp run app:app --framework starlette` | `MCPAdapter(app).run()` |
+| aiohttp | [aiohttp guide](https://satyamsingh8306.github.io/backend2mcp/aiohttp.html) | `backend2mcp[aiohttp]` | `backend2mcp run app:app --framework aiohttp` | `MCPAdapter(app).run()` |
+| Sanic | [Sanic guide](https://satyamsingh8306.github.io/backend2mcp/sanic.html) | `backend2mcp[sanic]` | `backend2mcp run app:app --framework sanic` | `MCPAdapter(app).run()` |
+| Bottle | [Bottle guide](https://satyamsingh8306.github.io/backend2mcp/bottle.html) | `backend2mcp[bottle]` | `backend2mcp run app:app --framework bottle` | `MCPAdapter(app).run()` |
+| Quart | [Quart guide](https://satyamsingh8306.github.io/backend2mcp/quart.html) | `backend2mcp[quart]` | `backend2mcp run app:app --framework quart` | `MCPAdapter(app).run()` |
+
+Production essentials:
+
+- **Gate sensitive tools** with `@mcp_tool(required_permissions=[...])` plus an auth provider (`BearerAuthProvider(validate_tokens=[...])` from env vars — never accept any token in production). Clients authenticate via the reserved `_auth_token` / `_api_key` / `_auth_headers` tool arguments.
+- **Smoke-test deploys** with `backend2mcp list-tools app:app` in CI to verify the exposed tool surface.
+- **Run unprivileged**, secrets via environment, and keep the process's stdout attached only to the MCP host.
 
 ## Architecture
 

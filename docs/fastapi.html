@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Use backend2mcp with FastAPI: Pydantic bodies, Depends/Header resolution, routers and mounts, typed schemas, and production deployment.">
+    <title>FastAPI - backend2mcp</title>
+    <link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+    <header>
+        <div class="container">
+            <a href="index.html" class="logo">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                    <path d="M12 2L2 7v10l10 5 10-5V7L12 2zm0 2.18l6.9 3.45L12 11.09 5.1 7.63 12 4.18zM4 8.82l7 3.5v7.32l-7-3.5V8.82zm9 10.82v-7.32l7-3.5v7.32l-7 3.5z"/>
+                </svg>
+                backend2mcp
+            </a>
+            <nav>
+                <a href="index.html#features">Features</a>
+                <a href="whats-new.html">What's New</a>
+                <a href="getting-started.html">Getting Started</a>
+                <a href="frameworks.html">Frameworks</a>
+                <a href="production.html">Production</a>
+                <a href="roadmap.html">Roadmap</a>
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+            </nav>
+        </div>
+    </header>
+
+    <section class="hero" style="padding: 56px 0;">
+        <div class="container">
+            <span class="badge">⚡ FastAPI adapter</span>
+            <h1 style="font-size: 2.75rem;">FastAPI + backend2mcp</h1>
+            <p>Pydantic request bodies, dependency injection, and typed parameters — all resolved from FastAPI's own route metadata.</p>
+        </div>
+    </section>
+
+    <section class="features" style="padding-top: 48px;">
+        <div class="container" style="max-width: 900px; margin: 0 auto;">
+            <h2 style="font-size: 1.75rem; margin-bottom: 12px;">Install</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre>pip install backend2mcp[fastapi]</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Quickstart</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">mcp_server.py — FastAPI</span></div><div class="code-content"><pre>from fastapi import FastAPI
+from backend2mcp.fastapi import MCPAdapter
+
+app = FastAPI()
+
+@app.get(&quot;/users/{id}&quot;)
+async def get_user(id: int):
+    return {&quot;id&quot;: id, &quot;name&quot;: &quot;Satyam&quot;}
+
+if __name__ == &quot;__main__&quot;:
+    MCPAdapter(app).run()</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">Run it</h2>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">Terminal</span></div><div class="code-content"><pre># Auto-detect from the app object
+backend2mcp run app:app
+
+# Explicit framework + custom MCP server name
+backend2mcp run app:app --framework fastapi --name my-api</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 32px 0 12px;">How FastAPI works with backend2mcp</h2>
+            <h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Typed parameters from FastAPI itself</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Path, query, header, and cookie parameters are read from FastAPI's <code>dependant</code>, so schema types and defaults match your annotations (e.g. <code>id: int</code> → <code>{"type": "integer"}</code>, <code>limit: int = 10</code> → default <code>10</code>).</li><li>Arguments are coerced to your annotated types at call time (JSON string <code>"5"</code> arrives as <code>int</code> <code>5</code>).</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Pydantic request bodies</h3><div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">handler + resulting tool arguments</span></div><div class="code-content"><pre>class Item(BaseModel):
+    name: str
+    price: float
+    qty: int = 1
+
+@app.post(&quot;/items&quot;)
+async def create_item(item: Item):
+    return {&quot;name&quot;: item.name, &quot;price&quot;: item.price}
+
+# Tool schema flattens the model: {&quot;name&quot;: str, &quot;price&quot;: number, &quot;qty&quot;: int = 1}
+# At execution the fields are regrouped and validated into Item.</pre></div></div><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Non-model bodies (e.g. <code>payload: dict</code>, <code>items: list[Item]</code>) are exposed under their parameter name; list elements are coerced/validated into model instances.</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Dependencies: Depends, Header, Cookie</h3><div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">dependencies are resolved recursively</span></div><div class="code-content"><pre>def get_token(q: str = &quot;fallback&quot;):
+    return f&quot;token-for-{q}&quot;
+
+@app.get(&quot;/me&quot;)
+async def me(token: str = Depends(get_token),
+             x_key: str = Header(&quot;no-key&quot;)):
+    return {&quot;token&quot;: token, &quot;x_key&quot;: x_key}
+
+# Schema includes x_key (default &quot;no-key&quot;) and get_token&#x27;s q (default &quot;fallback&quot;).
+# Omitting them no longer leaks Depends(...)/Header(...) sentinel objects.</pre></div></div><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Nested dependencies are resolved depth-first and cached per call (a shared dependency runs once).</li><li>Sync and async dependencies are both supported.</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Routers and mounts</h3><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li><code>MCPAdapter</code> accepts a <code>FastAPI</code> app or an <code>APIRouter</code>.</li><li>Routes on mounted sub-applications are included with their mount prefix (0.3.0+).</li></ul><h3 style="font-size: 1.25rem; margin: 28px 0 8px;">Auth context in handlers</h3><div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">example</span></div><div class="code-content"><pre>from backend2mcp.core import AuthContext
+
+@app.get(&quot;/whoami&quot;)
+async def whoami(auth_context: AuthContext = None):
+    return {&quot;user&quot;: auth_context.user_id if auth_context else None}</pre></div></div><ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li><code>auth_context</code> and <code>headers</code> parameters are injected from the calling client's credentials and are not exposed as tool arguments.</li></ul>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Authentication</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">Pass an <code>auth_provider=</code> to the adapter and gate tools with <code>@mcp_tool(required_permissions=[...])</code>. Clients present credentials via the reserved <code>_auth_token</code> / <code>_api_key</code> / <code>_auth_headers</code> tool arguments. Full details in the <a href="production.html#auth">Production Guide</a>.</p>
+            <div class="code-block" style="margin-bottom: 16px;"><div class="code-header"><div class="code-dots"><span class="code-dot red"></span><span class="code-dot yellow"></span><span class="code-dot green"></span></div><span style="color: #888; font-size: 0.875rem;">auth example</span></div><div class="code-content"><pre>from backend2mcp.core import BearerAuthProvider
+from backend2mcp.fastapi import MCPAdapter
+
+auth = BearerAuthProvider(validate_tokens=[&quot;s3cret&quot;])  # load from env in prod
+MCPAdapter(app, auth_provider=auth).run()
+# Client calls: {&quot;name&quot;: &quot;get_user&quot;, &quot;arguments&quot;: {&quot;id&quot;: 1, &quot;_auth_token&quot;: &quot;s3cret&quot;}}</pre></div></div>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Production deployment</h2>
+            <p style="color: var(--text-light); margin-bottom: 16px;">backend2mcp runs as a supervised stdio process (one per MCP client session) — see the <a href="production.html#fastapi">Production Guide section for FastAPI</a> for host integration, Docker/systemd deployment, security checklist, and observability notes.</p>
+            <h2 style="font-size: 1.75rem; margin: 40px 0 12px;">Notes &amp; limits</h2>
+            <ul style="color: var(--text-light); margin: 0 0 16px 24px; line-height: 1.7;"><li>Handlers are called directly — lifespan events, middleware, and FastAPI's validation layer do not run. Keep authorization in dependencies or <code>@mcp_tool(required_permissions=...)</code>.</li><li>HEAD is not exposed as a separate tool (OPTIONS behavior follows FastAPI's route methods filtering).</li><li>Tool names follow the shared convention (<code>GET /users/{id}</code> → <code>get_by_id</code>); collisions are disambiguated with a logged warning.</li></ul>
+            <p style="color: var(--text-light); margin-top: 32px;">
+                Other frameworks: <a href="flask.html">Flask</a> · <a href="django.html">Django</a> · <a href="starlette.html">Starlette</a> · <a href="aiohttp.html">aiohttp</a> · <a href="sanic.html">Sanic</a> · <a href="bottle.html">Bottle</a> · <a href="quart.html">Quart</a> ·
+                <a href="frameworks.html">All frameworks</a>
+            </p>
+        </div>
+    </section>
+    <footer>
+        <div class="container">
+            <div>
+                <strong>backend2mcp</strong> &middot; Open source under MIT License
+            </div>
+            <div class="footer-links">
+                <a href="https://github.com/SatyamSingh8306/backend2mcp" target="_blank">GitHub</a>
+                <a href="https://pypi.org/project/backend2mcp" target="_blank">PyPI</a>
+                <a href="https://modelcontextprotocol.io" target="_blank">MCP Spec</a>
+            </div>
+        </div>
+    </footer>
+</body>
+</html>
